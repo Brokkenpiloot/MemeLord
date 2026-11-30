@@ -1,13 +1,11 @@
 # MemeLord
 
-A recreated static implementation of MemeTime, a pass-and-play meme timeline game.
+MemeTime, a pass-and-play meme timeline game, built with Next.js (App Router) and React.
 
 ## Run locally
 
-Open `index.html` directly in a browser, or serve the folder:
-
 ```sh
-python3 -m http.server 8080
+npm install
+npm run dev     # http://localhost:3000
+npm run build && npm start
 ```
-
-Then visit http://localhost:8080.

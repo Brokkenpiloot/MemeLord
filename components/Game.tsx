@@ -1,0 +1,376 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Card, DECK, MAX_YEAR, MIN_YEAR, canPlace, shuffle } from '@/lib/deck';
+
+type Player = { name: string; cards: Card[]; tokens: number };
+type Phase = 'guess' | 'correct' | 'wrong';
+type Result = { ok: boolean; year: number; extra: string[] };
+
+const TARGETS = [7, 10, 12];
+const TOKENS = [1, 2, 3];
+const validYear = (y: number) => Number.isInteger(y) && y >= MIN_YEAR && y <= MAX_YEAR;
+const byYear = (a: Card, b: Card) => a.year - b.year;
+
+export default function Game() {
+  const [started, setStarted] = useState(false);
+  const [names, setNames] = useState(['Player 1', 'Player 2']);
+  const [target, setTarget] = useState(7);
+  const [tokenCount, setTokenCount] = useState(2);
+
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [deck, setDeck] = useState<Card[]>([]);
+  const [current, setCurrent] = useState<Card | null>(null);
+  const [turn, setTurn] = useState(0);
+  const [round, setRound] = useState(1);
+  const [phase, setPhase] = useState<Phase>('guess');
+  const [result, setResult] = useState<Result | null>(null);
+  const [resultPlayer, setResultPlayer] = useState('');
+  const [stealQueue, setStealQueue] = useState<number[]>([]);
+  const [yearInput, setYearInput] = useState('');
+  const [winner, setWinner] = useState<Player | null>(null);
+  const [showRules, setShowRules] = useState(false);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const imageCache = useRef(new Map<number, string>());
+
+  useEffect(() => {
+    setImageUrl(null);
+    if (!current) return;
+    const card = current;
+    const cached = imageCache.current.get(card.id);
+    if (cached) {
+      setImageUrl(cached);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(card.kymUrl), {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
+        const payload = await res.json();
+        const url: string | undefined = payload?.data?.image?.url || payload?.data?.logo?.url;
+        if (!url || !/^https:\/\//i.test(url)) return;
+        imageCache.current.set(card.id, url);
+        if (!cancelled) setImageUrl(url);
+      } catch {
+        // The meme name fallback stays visible when the image can't be retrieved.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [current]);
+
+  const draw = (from: Card[]) => {
+    const d = from.length ? from : shuffle([...DECK]);
+    const next = d[d.length - 1];
+    setDeck(d.slice(0, -1));
+    setCurrent(next);
+    setPhase('guess');
+    setResult(null);
+    setStealQueue([]);
+    setYearInput('');
+  };
+
+  const start = () => {
+    const ps: Player[] = names.map((n, i) => ({ name: n.trim() || `Player ${i + 1}`, cards: [], tokens: tokenCount }));
+    const d = shuffle([...DECK]);
+    ps.forEach((p) => p.cards.push(d.pop()!));
+    setPlayers(ps);
+    setTurn(0);
+    setRound(1);
+    setWinner(null);
+    setStarted(true);
+    draw(d);
+  };
+
+  const finish = (p: Player) => setWinner(p);
+
+  const submitGuess = () => {
+    const y = Number(yearInput);
+    if (phase !== 'guess' || !current || !validYear(y)) return;
+    const p = players[turn];
+    const ok = canPlace(p.cards, current, y);
+    setResultPlayer(p.name);
+    setResult({ ok, year: y, extra: [] });
+    if (ok) {
+      const updated = { ...p, cards: [...p.cards, current].sort(byYear) };
+      setPlayers(players.map((x, i) => (i === turn ? updated : x)));
+      setPhase('correct');
+      if (updated.cards.length >= target) finish(updated);
+    } else {
+      setPhase('wrong');
+      const queue = players.map((_, i) => (turn + 1 + i) % players.length).filter((i) => i !== turn && players[i].tokens > 0);
+      setStealQueue(queue);
+      setYearInput('');
+    }
+  };
+
+  const advanceSteal = () => {
+    setStealQueue((q) => q.slice(1));
+    setYearInput('');
+  };
+
+  const attemptSteal = () => {
+    const y = Number(yearInput);
+    if (!current || !validYear(y) || !stealQueue.length) return;
+    const idx = stealQueue[0];
+    const p = players[idx];
+    const ok = canPlace(p.cards, current, y);
+    const updated: Player = { ...p, tokens: p.tokens - 1, cards: ok ? [...p.cards, current].sort(byYear) : p.cards };
+    setPlayers(players.map((x, i) => (i === idx ? updated : x)));
+    if (ok) {
+      setResult({ ok: true, year: y, extra: [`${p.name} stole the card!`] });
+      setResultPlayer(p.name);
+      setStealQueue([]);
+      setYearInput('');
+      if (updated.cards.length >= target) finish(updated);
+    } else {
+      setResult((r) => r && { ...r, extra: [...r.extra, `${p.name} guessed ${y}; the placement was wrong. The steal token is spent.`] });
+      advanceSteal();
+    }
+  };
+
+  const nextTurn = () => {
+    const nt = (turn + 1) % players.length;
+    setTurn(nt);
+    if (nt === 0) setRound((r) => r + 1);
+    draw(deck);
+  };
+
+  const stealer = phase === 'wrong' && stealQueue.length ? players[stealQueue[0]] : null;
+  const stolen = result?.extra.some((e) => e.endsWith('stole the card!'));
+  const done = phase === 'correct' || (phase === 'wrong' && !stealQueue.length);
+
+  if (!started) {
+    return (
+      <main className="wrap">
+        <Header />
+        <section className="panel setup">
+          <div className="center">
+            <div className="eyebrow">The internet, in order</div>
+            <h1>Can you date<br />the meme?</h1>
+            <p>Build a timeline of internet culture. Recognise the meme, place it in history, and steal your friends’ cards.</p>
+          </div>
+          <div className="field">
+            <label>PLAYER NAMES (2–6)</label>
+            <div className="player-inputs">
+              {names.map((n, i) => (
+                <input key={i} placeholder={`Player ${i + 1}`} value={n} onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))} />
+              ))}
+            </div>
+            <div className="actions">
+              <button className="secondary" onClick={() => names.length < 6 && setNames([...names, `Player ${names.length + 1}`])}>+ Add player</button>
+              <button className="secondary" onClick={() => names.length > 2 && setNames(names.slice(0, -1))}>− Remove player</button>
+            </div>
+          </div>
+          <div className="field">
+            <label>WIN CONDITION</label>
+            <div className="choices">
+              {TARGETS.map((t) => (
+                <button key={t} className={`secondary${t === target ? ' active' : ''}`} onClick={() => setTarget(t)}>{t} cards</button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <label>STEAL TOKENS PER PLAYER</label>
+            <div className="choices">
+              {TOKENS.map((t) => (
+                <button key={t} className={`secondary${t === tokenCount ? ' active' : ''}`} onClick={() => setTokenCount(t)}>{t}</button>
+              ))}
+            </div>
+          </div>
+          <button className="pink" style={{ width: '100%', fontSize: 17 }} onClick={start}>Start the game →</button>
+          <p className="hint">Pass-and-play on one screen. Keep the screen visible to everyone; the answer is revealed after each guess.</p>
+        </section>
+        <Footer />
+      </main>
+    );
+  }
+
+  const active = players[turn];
+  const pct = Math.min(100, (active.cards.length / target) * 100);
+
+  return (
+    <main className="wrap">
+      <Header />
+      <section>
+        <div className="game-head">
+          <div>
+            <div className="turn">
+              {active.name}’s turn <small>Round {round} · {deck.length} cards left in deck</small>
+            </div>
+            <small className="hint">First to {target} cards wins</small>
+            <div className="progress"><i style={{ width: pct + '%' }} /></div>
+          </div>
+          <button className="secondary" onClick={() => setShowRules(true)}>How to play</button>
+        </div>
+        <div className="players">
+          {players.map((p, i) => (
+            <span key={i} className={`player-chip${i === turn ? ' active' : ''}`}>
+              {p.name} · <b>{p.cards.length}/{target}</b> · ✦ {p.tokens}
+            </span>
+          ))}
+        </div>
+        <div className="layout">
+          <section className="panel card-stage">
+            <div className="eyebrow">
+              {phase === 'guess' ? 'New meme card' : phase === 'correct' || stolen ? 'Timeline updated' : 'The year is revealed'}
+            </div>
+            <div className="meme-art">
+              {imageUrl ? (
+                <a href={current!.kymUrl} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={imageUrl}
+                    alt={`Know Your Meme image for ${current!.name}`}
+                    referrerPolicy="no-referrer"
+                    onError={() => setImageUrl(null)}
+                  />
+                </a>
+              ) : (
+                <div className="fallback">{current!.name.toUpperCase()}</div>
+              )}
+              <div className="era">{current!.era.toUpperCase()}</div>
+            </div>
+            <div className="card-label">
+              {phase === 'guess'
+                ? 'When did this meme first appear?'
+                : phase === 'correct'
+                ? `${resultPlayer} placed it correctly.`
+                : `${active.name} missed the date.`}
+            </div>
+            <a className="source-link" href={current!.kymUrl} target="_blank" rel="noopener noreferrer">Image source: Know Your Meme ↗</a>
+
+            {phase === 'guess' && (
+              <div className="guess-area choices">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_YEAR}
+                  max={MAX_YEAR}
+                  placeholder="e.g. 2012"
+                  style={{ maxWidth: 170 }}
+                  value={yearInput}
+                  onChange={(e) => setYearInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && submitGuess()}
+                />
+                <button onClick={submitGuess}>Lock in year</button>
+              </div>
+            )}
+
+            {result && (
+              <div className={`result ${result.ok ? 'good' : 'bad'}`}>
+                <h3>{result.ok ? 'Correct placement!' : 'Not quite!'}</h3>
+                <p><b>{current!.name}</b> first appeared around <b>{current!.year}</b>.</p>
+                <p>You chose {result.year}. {current!.note}</p>
+                {result.extra.map((e, i) => (
+                  <p key={i}>{e.endsWith('stole the card!') ? <b>{e}</b> : e}</p>
+                ))}
+              </div>
+            )}
+
+            {stealer && (
+              <div className="steal-box" key={stealQueue[0]}>
+                <b>{stealer.name}, want to steal this meme?</b>
+                <p className="small">Spend 1 token to try placing it in your own timeline. A correct placement wins the card.</p>
+                <div className="field">
+                  <label>YOUR YEAR GUESS</label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={MIN_YEAR}
+                    max={MAX_YEAR}
+                    placeholder="e.g. 2014"
+                    autoFocus
+                    value={yearInput}
+                    onChange={(e) => setYearInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && attemptSteal()}
+                  />
+                </div>
+                <div className="actions">
+                  <button className="gold" onClick={attemptSteal}>Lock in steal</button>
+                  <button className="secondary" onClick={advanceSteal}>Pass</button>
+                </div>
+              </div>
+            )}
+
+            <div className="actions">
+              {phase === 'guess' && <span className="small">Place this card somewhere in your timeline by choosing its year.</span>}
+              {done && !winner && (
+                <button onClick={nextTurn}>
+                  {phase === 'correct' ? 'Next player →' : stolen ? 'Continue →' : 'Next player →'}
+                </button>
+              )}
+            </div>
+          </section>
+
+          <aside className="panel timeline">
+            <h2>Timelines</h2>
+            <p className="hint" style={{ marginTop: -5 }}>Cards are shown oldest → newest.</p>
+            <div className="timeline-list timeline-panels">
+              {players.map((p, i) => (
+                <div key={i} style={{ marginBottom: 8 }}>
+                  <b style={{ fontSize: 13 }}>{p.name}</b>
+                  <div className="timeline-list">
+                    {[...p.cards].sort(byYear).map((c) => (
+                      <div key={c.id} className="timeline-card">
+                        <div><strong>{c.name}</strong><small>{c.era}</small></div>
+                        <span className="year">{c.year}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="small">First player to reach the target number of cards wins.</div>
+          </aside>
+        </div>
+      </section>
+      <Footer />
+
+      {winner && (
+        <div className="modal-back">
+          <div className="modal center">
+            <div className="eyebrow">Meme historian crowned</div>
+            <h1>🏆 {winner.name} wins!</h1>
+            <p>They built a timeline of {winner.cards.length} memes and proved their internet-era knowledge.</p>
+            <button onClick={() => { setStarted(false); setWinner(null); setCurrent(null); }}>Play again</button>
+          </div>
+        </div>
+      )}
+
+      {showRules && (
+        <div className="modal-back" onClick={() => setShowRules(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>How to play MemeTime</h2>
+            <ol>
+              <li>Each player starts with one random meme card already dated in their timeline.</li>
+              <li>On your turn, identify the meme and choose a year. The year is hidden until you answer.</li>
+              <li>Your card must fit chronologically between the cards already in your timeline. Exact year ties are allowed.</li>
+              <li>If you miss, opponents get a chance to steal the card. A steal costs one token and they must correctly place it in their own timeline.</li>
+              <li>First player to reach the chosen card target wins. If nobody can steal a missed card, it is discarded.</li>
+            </ol>
+            <p className="small">Dates represent approximate first emergence of a meme format, not necessarily its peak popularity. Some origins are disputed or gradual.</p>
+            <button onClick={() => setShowRules(false)}>Got it</button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Header() {
+  return (
+    <header className="top">
+      <div className="brand">MEME<span>TIME</span> ✦</div>
+      <div className="tag">A chronological meme party game</div>
+    </header>
+  );
+}
+
+function Footer() {
+  return <footer>MEMETIME · A fan-made party game concept. Not affiliated with Hitster or Imgflip.</footer>;
+}
