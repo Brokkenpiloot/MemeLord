@@ -1,3 +1,3 @@
 :HL["/MemeLord/_next/static/chunks/17_el_s3snqte.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"rxygPzhZWhq8x1jJG7Wa-","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"Es07VkdayzaTsQXRq3G_X","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

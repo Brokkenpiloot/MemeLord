@@ -261,8 +261,8 @@ export default function Game() {
         <Header />
         <section className="panel setup">
           <div className="center">
-            <div className="eyebrow">Rule the internet, in order</div>
-            <h1>Are you the<br />ultimate Meme Lord?</h1>
+            <div className="eyebrow">Chronological memery</div>
+            <h1>Become the<br />ultimate Meme Lord</h1>
             <p>Date the memes, build your timeline, steal your rivals’ cards and take the crown.</p>
           </div>
           <div className="field">
