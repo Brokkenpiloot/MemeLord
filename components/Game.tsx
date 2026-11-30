@@ -243,8 +243,9 @@ export default function Game() {
             <div className="eyebrow">
               {phase === 'guess' ? 'New meme card' : phase === 'steal' ? 'Steal window' : phase === 'correct' || stolen ? 'Timeline updated' : 'The year is revealed'}
             </div>
+            <h2 className="meme-title">{current!.name}</h2>
             <div className="meme-art">
-              {imageUrl ? (
+              {imageUrl && (
                 <a href={current!.kymUrl} target="_blank" rel="noopener noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -254,8 +255,6 @@ export default function Game() {
                     onError={() => setImageUrl(null)}
                   />
                 </a>
-              ) : (
-                <div className="fallback">{current!.name.toUpperCase()}</div>
               )}
               <div className="era">{current!.era.toUpperCase()}</div>
             </div>
