@@ -8,6 +8,35 @@ type Phase = 'guess' | 'steal' | 'correct' | 'wrong';
 type Result = { ok: boolean; year: number; extra: string[] };
 
 const TARGETS = [7, 10, 12];
+
+const fromMicrolink = async (pageUrl: string) => {
+  const res = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(pageUrl));
+  if (!res.ok) return undefined;
+  const payload = await res.json();
+  return (payload?.data?.image?.url || payload?.data?.logo?.url) as string | undefined;
+};
+
+// Fallback: read the page's og:image through a CORS proxy.
+const fromOgImage = async (pageUrl: string) => {
+  const res = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(pageUrl));
+  if (!res.ok) return undefined;
+  const html = await res.text();
+  const m =
+    html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  return m?.[1].replace(/&amp;/g, '&');
+};
+
+const IMAGE_LOOKUPS = [fromMicrolink, fromOgImage];
+
+const canLoad = (url: string) =>
+  new Promise<boolean>((resolve) => {
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
 const TOKENS = [1, 2, 3];
 const validYear = (y: number) => Number.isInteger(y) && y >= MIN_YEAR && y <= MAX_YEAR;
 const byYear = (a: Card, b: Card) => a.year - b.year;
@@ -56,18 +85,16 @@ export default function Game() {
     }
     let cancelled = false;
     (async () => {
-      try {
-        const res = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(card.kymUrl), {
-          headers: { Accept: 'application/json' },
-        });
-        if (!res.ok) return;
-        const payload = await res.json();
-        const url: string | undefined = payload?.data?.image?.url || payload?.data?.logo?.url;
-        if (!url || !/^https:\/\//i.test(url)) return;
-        imageCache.current.set(card.id, url);
-        if (!cancelled) setImageUrl(url);
-      } catch {
-        // The meme name fallback stays visible when the image can't be retrieved.
+      for (const lookup of IMAGE_LOOKUPS) {
+        try {
+          const url = await lookup(card.kymUrl);
+          if (!url || !/^https:\/\//i.test(url) || !(await canLoad(url))) continue;
+          imageCache.current.set(card.id, url);
+          if (!cancelled) setImageUrl(url);
+          return;
+        } catch {
+          // Try the next provider; the image block simply stays empty if none work.
+        }
       }
     })();
     return () => {
