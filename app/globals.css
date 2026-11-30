@@ -29,3 +29,5 @@ button,input{min-height:48px}input{font-size:16px}button{-webkit-tap-highlight-c
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:10;overflow:hidden}.confetti i{position:absolute;left:50%;top:40%;background-size:cover;background-position:center;border-radius:4px;opacity:0;animation:burst ease-out forwards}
 @keyframes burst{0%{opacity:1;transform:translate(0,0) rotate(0) scale(.3)}25%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate(calc(var(--rot) * .3)) scale(1)}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + var(--fall))) rotate(var(--rot)) scale(1)}}
 @media(prefers-reduced-motion:reduce){.confetti{display:none}}
+
+.dev-tools{margin-top:18px;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;text-align:left}.dev-tools summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--muted)}.dev-option{display:flex;align-items:flex-start;gap:10px;margin-top:10px;cursor:pointer}.dev-option input{width:20px;min-height:0;height:20px;margin-top:2px;flex:none}.dev-option span{display:flex;flex-direction:column;font-weight:700}.dev-option small{color:var(--muted);font-weight:400;font-size:12px}

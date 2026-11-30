@@ -81,7 +81,10 @@ export default function Game() {
   const [started, setStarted] = useState(false);
   const [bgImage, setBgImage] = useState<string | null>(null);
   const [names, setNames] = useState(['Player 1', 'Player 2']);
-  const [target, setTarget] = useState(7);
+  const [baseTarget, setTarget] = useState(7);
+  const [quickGame, setQuickGame] = useState(false);
+  // Everyone starts with one card, so a 1-card game is won by placing one more.
+  const target = quickGame ? 2 : baseTarget;
   const [tokenCount, setTokenCount] = useState(2);
 
   const [players, setPlayers] = useState<Player[]>([]);
@@ -269,7 +272,7 @@ export default function Game() {
             <label>WIN CONDITION</label>
             <div className="choices">
               {TARGETS.map((t) => (
-                <button key={t} className={`secondary${t === target ? ' active' : ''}`} onClick={() => setTarget(t)}>{t} cards</button>
+                <button key={t} className={`secondary${t === baseTarget ? ' active' : ''}`} onClick={() => setTarget(t)}>{t} cards</button>
               ))}
             </div>
           </div>
@@ -299,6 +302,16 @@ export default function Game() {
             <span className="hint">Your image becomes a collage background during the game. It stays on your device.</span>
           </div>
           <button className="pink" style={{ width: '100%', fontSize: 17 }} onClick={() => start()}>Start the game →</button>
+          <details className="dev-tools">
+            <summary>Dev tools</summary>
+            <label className="dev-option">
+              <input type="checkbox" checked={quickGame} onChange={(e) => setQuickGame(e.target.checked)} />
+              <span>
+                1 card game
+                <small>Win by placing a single card (target overrides the win condition above). Other settings stay as selected.</small>
+              </span>
+            </label>
+          </details>
           <p className="hint">Pass-and-play on one screen. Keep the screen visible to everyone; the answer is revealed after each guess.</p>
         </section>
         <Footer />
