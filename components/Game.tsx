@@ -261,8 +261,8 @@ export default function Game() {
         <Header />
         <section className="panel setup">
           <div className="center">
-            <div className="eyebrow">The internet, in order</div>
-            <h1>Can you date<br />the meme?</h1>
+            <div className="eyebrow">Rule the internet, in order</div>
+            <h1>Are you the<br />ultimate Meme Lord?</h1>
             <p>Build a timeline of internet culture. Recognise the meme, place it in history, and steal your friends’ cards.</p>
           </div>
           <div className="field">
@@ -475,9 +475,9 @@ export default function Game() {
         <div className="modal-back">
           <Confetti src={bgImage} />
           <div className="modal center">
-            <div className="eyebrow">Meme historian crowned</div>
+            <div className="eyebrow">Meme Lord crowned</div>
             <h1>🏆 {players[winner].name} wins!</h1>
-            <p>They built a timeline of {players[winner].cards.length} memes in {round} rounds and proved their internet-era knowledge.</p>
+            <p>They built a timeline of {players[winner].cards.length} memes in {round} rounds and proved they rule the internet.</p>
             <table className="standings">
               <thead>
                 <tr><th>#</th><th>Player</th><th>Cards</th><th>Correct</th><th>Steals</th><th>✦ left</th></tr>
@@ -504,7 +504,7 @@ export default function Game() {
       {showRules && (
         <div className="modal-back" onClick={() => setShowRules(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>How to play MemeTime</h2>
+            <h2>How to play MemeLord</h2>
             <ol>
               <li>Each player starts with one random meme card already dated in their timeline.</li>
               <li>On your turn, identify the meme and choose a year. The year is hidden until you answer.</li>
@@ -524,14 +524,14 @@ export default function Game() {
 function Header() {
   return (
     <header className="top">
-      <div className="brand">MEME<span>TIME</span> ✦</div>
+      <div className="brand">MEME<span>LORD</span> ✦</div>
       <div className="tag">A chronological meme party game</div>
     </header>
   );
 }
 
 function Footer() {
-  return <footer>MEMETIME · A fan-made party game concept. Not affiliated with Hitster or Imgflip.</footer>;
+  return <footer>MEMELORD · A fan-made party game concept. Not affiliated with Hitster or Imgflip.</footer>;
 }
 
 function Collage({ src }: { src: string }) {

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'MemeTime — The Meme Timeline Game',
+  title: 'MemeLord — The Meme Timeline Game',
 };
 
 export const viewport: Viewport = {
