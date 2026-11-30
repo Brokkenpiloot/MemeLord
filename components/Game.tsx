@@ -92,6 +92,7 @@ export default function Game() {
   const [names, setNames] = useState(['Player 1', 'Player 2']);
   const [baseTarget, setTarget] = useState(7);
   const [quickGame, setQuickGame] = useState(false);
+  const setupRef = useRef<HTMLElement>(null);
   // Everyone starts with one card, so a 1-card game is won by placing one more.
   const target = quickGame ? 2 : baseTarget;
   const [tokenCount, setTokenCount] = useState(2);
@@ -121,6 +122,13 @@ export default function Game() {
       return url;
     });
   };
+
+  // Dev tools always start unticked, even if the browser restores old form state after a refresh.
+  useEffect(() => {
+    const box = setupRef.current?.querySelector<HTMLInputElement>('input[data-quick]');
+    if (box) box.checked = false;
+    setQuickGame(false);
+  }, []);
 
   useEffect(() => {
     setImage(null);
@@ -161,8 +169,21 @@ export default function Game() {
     setYearInput('');
   };
 
+  // On a fresh start, read every setting from what is actually shown on screen so stale or restored form state can't leak in.
   const start = (keepPlayers = false) => {
-    const ps: Player[] = (keepPlayers ? players.map((p) => p.name) : names).map((n, i) => ({ name: n.trim() || `Player ${i + 1}`, cards: [], tokens: tokenCount, correct: 0, steals: 0 }));
+    let playerNames = players.map((p) => p.name);
+    let tokensPerPlayer = tokenCount;
+    if (!keepPlayers) {
+      const root = setupRef.current;
+      playerNames = [...(root?.querySelectorAll<HTMLInputElement>('input[data-player]') ?? [])].map((el) => el.value);
+      const quick = !!root?.querySelector<HTMLInputElement>('input[data-quick]')?.checked;
+      const picked = (attr: string) => root?.querySelector<HTMLElement>(`button[${attr}][aria-pressed="true"]`)?.getAttribute(attr);
+      tokensPerPlayer = Number(picked('data-tokens')) || tokenCount;
+      setQuickGame(quick);
+      setTarget(Number(picked('data-target')) || baseTarget);
+      setTokenCount(tokensPerPlayer);
+    }
+    const ps: Player[] = playerNames.map((n, i) => ({ name: n.trim() || `Player ${i + 1}`, cards: [], tokens: tokensPerPlayer, correct: 0, steals: 0 }));
     const d = shuffle([...PLAYABLE_DECK]);
     ps.forEach((p) => p.cards.push(d.pop()!));
     setPlayers(ps);
@@ -259,7 +280,7 @@ export default function Game() {
     return (
       <main className="wrap">
         <Header />
-        <section className="panel setup">
+        <section className="panel setup" ref={setupRef}>
           <div className="center">
             <div className="eyebrow">Chronological memery</div>
             <h1>Become the<br />ultimate Meme Lord</h1>
@@ -269,7 +290,7 @@ export default function Game() {
             <label>PLAYER NAMES (2–6)</label>
             <div className="player-inputs">
               {names.map((n, i) => (
-                <input key={i} placeholder={`Player ${i + 1}`} value={n} onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))} />
+                <input key={i} data-player placeholder={`Player ${i + 1}`} value={n} onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))} />
               ))}
             </div>
             <div className="actions">
@@ -281,7 +302,13 @@ export default function Game() {
             <label>WIN CONDITION</label>
             <div className="choices">
               {TARGETS.map((t) => (
-                <button key={t} className={`secondary${t === baseTarget ? ' active' : ''}`} onClick={() => setTarget(t)}>{t} cards</button>
+                <button
+                  key={t}
+                  data-target={t}
+                  aria-pressed={!quickGame && t === baseTarget}
+                  className={`secondary${!quickGame && t === baseTarget ? ' active' : ''}`}
+                  onClick={() => { setTarget(t); setQuickGame(false); }}
+                >{t} cards</button>
               ))}
             </div>
           </div>
@@ -289,7 +316,7 @@ export default function Game() {
             <label>STEAL TOKENS PER PLAYER</label>
             <div className="choices">
               {TOKENS.map((t) => (
-                <button key={t} className={`secondary${t === tokenCount ? ' active' : ''}`} onClick={() => setTokenCount(t)}>{t}</button>
+                <button key={t} data-tokens={t} aria-pressed={t === tokenCount} className={`secondary${t === tokenCount ? ' active' : ''}`} onClick={() => setTokenCount(t)}>{t}</button>
               ))}
             </div>
           </div>
@@ -314,7 +341,7 @@ export default function Game() {
           <details className="dev-tools">
             <summary>Dev tools</summary>
             <label className="dev-option">
-              <input type="checkbox" checked={quickGame} onChange={(e) => setQuickGame(e.target.checked)} />
+              <input type="checkbox" data-quick autoComplete="off" checked={quickGame} onChange={(e) => setQuickGame(e.target.checked)} />
               <span>
                 1 card game
                 <small>Win by placing a single card (target overrides the win condition above). Other settings stay as selected.</small>
