@@ -502,7 +502,7 @@ function Confetti({ src }: { src: string | null }) {
               '--dy': `${c.dy}px`,
               '--fall': `${c.fall}px`,
               '--rot': `${c.rot}deg`,
-            } as React.CSSProperties
+            } as unknown as React.CSSProperties
           }
         />
       ))}
