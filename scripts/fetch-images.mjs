@@ -1,13 +1,10 @@
 // Resolves each meme's Know Your Meme page image (og:image) once, ahead of time,
 // so the browser never needs a third-party lookup API. Output: lib/images.json
 // Usage: npm run fetch-images
-import { readFileSync, writeFileSync } from 'node:fs';
-import ts from 'typescript';
+import { writeFileSync } from 'node:fs';
 
-// Re-use the deck's own slug logic by transpiling lib/deck.ts on the fly.
-const source = readFileSync(new URL('../lib/deck.ts', import.meta.url), 'utf8');
-const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
-const { DECK } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+// Node strips the TypeScript types, so the deck's own slug logic is reused (Node >= 22.18).
+const { DECK } = await import('../lib/deck.ts');
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
