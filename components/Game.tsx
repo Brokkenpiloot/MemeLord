@@ -388,7 +388,7 @@ export default function Game() {
 
       {winner !== null && (
         <div className="modal-back">
-          {bgImage && <Confetti src={bgImage} />}
+          <Confetti src={bgImage} />
           <div className="modal center">
             <div className="eyebrow">Meme historian crowned</div>
             <h1>🏆 {players[winner].name} wins!</h1>
@@ -465,7 +465,9 @@ function Collage({ src }: { src: string }) {
   );
 }
 
-function Confetti({ src }: { src: string }) {
+const CONFETTI_COLORS = ['#ff6b9d', '#6de4df', '#ffd166', '#8ce99a', '#ff8787', '#b197fc'];
+
+function Confetti({ src }: { src: string | null }) {
   const pieces = useMemo(
     () =>
       Array.from({ length: 90 }, () => {
@@ -476,12 +478,13 @@ function Confetti({ src }: { src: string }) {
           dy: Math.sin(angle) * dist - 80,
           fall: 500 + Math.random() * 400,
           rot: (Math.random() - 0.5) * 1440,
-          size: 18 + Math.random() * 22,
+          size: src ? 18 + Math.random() * 22 : 7 + Math.random() * 7,
+          color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
           delay: Math.random() * 0.25,
           dur: 2.6 + Math.random() * 1.8,
         };
       }),
-    [],
+    [src],
   );
   return (
     <div className="confetti" aria-hidden="true">
@@ -490,9 +493,9 @@ function Confetti({ src }: { src: string }) {
           key={i}
           style={
             {
-              backgroundImage: `url(${src})`,
+              ...(src ? { backgroundImage: `url(${src})` } : { backgroundColor: c.color }),
               width: c.size,
-              height: c.size,
+              height: src ? c.size : c.size * 1.6,
               animationDelay: `${c.delay}s`,
               animationDuration: `${c.dur}s`,
               '--dx': `${c.dx}px`,
