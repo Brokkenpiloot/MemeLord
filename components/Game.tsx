@@ -9,25 +9,61 @@ type Result = { ok: boolean; year: number; extra: string[] };
 
 const TARGETS = [7, 10, 12];
 
-const fromMicrolink = async (pageUrl: string) => {
-  const res = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(pageUrl));
-  if (!res.ok) return undefined;
-  const payload = await res.json();
-  return (payload?.data?.image?.url || payload?.data?.logo?.url) as string | undefined;
+type Found = { url: string; source: string };
+
+const STOP = new Set(['the', 'a', 'an', 'of', 'in', 'to', 'is', 'and', 'guy', 'meme', 'memes']);
+const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const tokens = (t: string) => norm(t).split(' ').filter((w) => w && !STOP.has(w));
+const nameParts = (name: string) => name.split(/\s+\/\s+/);
+
+// Imgflip's template list (free, CORS-enabled, no key) is fetched once per page load.
+let imgflipList: Promise<{ name: string; url: string }[]> | null = null;
+const loadImgflip = () =>
+  (imgflipList ??= fetch('https://api.imgflip.com/get_memes')
+    .then((r) => r.json())
+    .then((j) => (j?.data?.memes ?? []) as { name: string; url: string }[])
+    .catch(() => {
+      imgflipList = null;
+      return [];
+    }));
+
+const fromImgflip = async (card: Card): Promise<Found | undefined> => {
+  const list = await loadImgflip();
+  for (const part of nameParts(card.name)) {
+    const n = norm(part);
+    const t = new Set(tokens(part));
+    if (!t.size) continue;
+    const hit = list.find((m) => {
+      const mn = norm(m.name);
+      if (mn === n) return true;
+      const mt = tokens(m.name);
+      return mt.length > 0 && mt.length === t.size && mt.every((w) => t.has(w));
+    });
+    if (hit) return { url: hit.url, source: 'Imgflip' };
+  }
 };
 
-// Fallback: read the page's og:image through a CORS proxy.
-const fromOgImage = async (pageUrl: string) => {
-  const res = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(pageUrl));
-  if (!res.ok) return undefined;
-  const html = await res.text();
-  const m =
-    html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
-    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-  return m?.[1].replace(/&amp;/g, '&');
+// Wikipedia's API (free, CORS-enabled via origin=*) as a broad fallback.
+const fromWikipedia = async (card: Card): Promise<Found | undefined> => {
+  for (const part of nameParts(card.name)) {
+    const t = tokens(part);
+    if (!t.length) continue;
+    const api =
+      'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=700&format=json&origin=*&gsrsearch=' +
+      encodeURIComponent(`${part} meme`);
+    const res = await fetch(api);
+    if (!res.ok) continue;
+    const pages: { index: number; title: string; thumbnail?: { source: string } }[] = Object.values(
+      (await res.json())?.query?.pages ?? {},
+    );
+    const hit = pages
+      .sort((x, y) => x.index - y.index)
+      .find((pg) => pg.thumbnail && tokens(pg.title).some((w) => t.includes(w)));
+    if (hit?.thumbnail) return { url: hit.thumbnail.source, source: 'Wikipedia' };
+  }
 };
 
-const IMAGE_LOOKUPS = [fromMicrolink, fromOgImage];
+const IMAGE_LOOKUPS = [fromImgflip, fromWikipedia];
 
 const canLoad = (url: string) =>
   new Promise<boolean>((resolve) => {
@@ -62,8 +98,8 @@ export default function Game() {
   const [yearInput, setYearInput] = useState('');
   const [winner, setWinner] = useState<number | null>(null);
   const [showRules, setShowRules] = useState(false);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const imageCache = useRef(new Map<number, string>());
+  const [image, setImage] = useState<Found | null>(null);
+  const imageCache = useRef(new Map<number, Found>());
 
   const pickImage = (file?: File) => {
     if (!file || !file.type.startsWith('image/')) return;
@@ -75,22 +111,22 @@ export default function Game() {
   };
 
   useEffect(() => {
-    setImageUrl(null);
+    setImage(null);
     if (!current) return;
     const card = current;
     const cached = imageCache.current.get(card.id);
     if (cached) {
-      setImageUrl(cached);
+      setImage(cached);
       return;
     }
     let cancelled = false;
     (async () => {
       for (const lookup of IMAGE_LOOKUPS) {
         try {
-          const url = await lookup(card.kymUrl);
-          if (!url || !/^https:\/\//i.test(url) || !(await canLoad(url))) continue;
-          imageCache.current.set(card.id, url);
-          if (!cancelled) setImageUrl(url);
+          const found = await lookup(card);
+          if (!found || !/^https:\/\//i.test(found.url) || !(await canLoad(found.url))) continue;
+          imageCache.current.set(card.id, found);
+          if (!cancelled) setImage(found);
           return;
         } catch {
           // Try the next provider; the image block simply stays empty if none work.
@@ -302,14 +338,14 @@ export default function Game() {
             </div>
             <h2 className="meme-title">{current!.name}</h2>
             <div className="meme-art">
-              {imageUrl && (
+              {image && (
                 <a href={current!.kymUrl} target="_blank" rel="noopener noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={imageUrl}
-                    alt={`Know Your Meme image for ${current!.name}`}
+                    src={image.url}
+                    alt={`Image for ${current!.name}`}
                     referrerPolicy="no-referrer"
-                    onError={() => setImageUrl(null)}
+                    onError={() => setImage(null)}
                   />
                 </a>
               )}
@@ -324,7 +360,7 @@ export default function Game() {
                 ? `${resultPlayer} placed it correctly.`
                 : `${active.name} missed the date.`}
             </div>
-            <a className="source-link" href={current!.kymUrl} target="_blank" rel="noopener noreferrer">Image source: Know Your Meme ↗</a>
+            <a className="source-link" href={current!.kymUrl} target="_blank" rel="noopener noreferrer">{image ? `Image: ${image.source} · ` : ''}Know Your Meme ↗</a>
 
             {phase === 'guess' && (
               <div className="guess-area choices">
