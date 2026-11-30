@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, DECK, MAX_YEAR, MIN_YEAR, canPlace, shuffle } from '@/lib/deck';
 
-type Player = { name: string; cards: Card[]; tokens: number };
+type Player = { name: string; cards: Card[]; tokens: number; correct: number; steals: number };
 type Phase = 'guess' | 'steal' | 'correct' | 'wrong';
 type Result = { ok: boolean; year: number; extra: string[] };
 
@@ -31,7 +31,7 @@ export default function Game() {
   const [activeGuess, setActiveGuess] = useState<number | null>(null);
   const [stealGuesses, setStealGuesses] = useState<{ idx: number; year: number }[]>([]);
   const [yearInput, setYearInput] = useState('');
-  const [winner, setWinner] = useState<Player | null>(null);
+  const [winner, setWinner] = useState<number | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const imageCache = useRef(new Map<number, string>());
@@ -86,8 +86,8 @@ export default function Game() {
     setYearInput('');
   };
 
-  const start = () => {
-    const ps: Player[] = names.map((n, i) => ({ name: n.trim() || `Player ${i + 1}`, cards: [], tokens: tokenCount }));
+  const start = (keepPlayers = false) => {
+    const ps: Player[] = (keepPlayers ? players.map((p) => p.name) : names).map((n, i) => ({ name: n.trim() || `Player ${i + 1}`, cards: [], tokens: tokenCount, correct: 0, steals: 0 }));
     const d = shuffle([...DECK]);
     ps.forEach((p) => p.cards.push(d.pop()!));
     setPlayers(ps);
@@ -98,7 +98,7 @@ export default function Game() {
     draw(d);
   };
 
-  const finish = (p: Player) => setWinner(p);
+  const finish = (idx: number) => setWinner(idx);
 
   const submitGuess = () => {
     const y = Number(yearInput);
@@ -137,6 +137,8 @@ export default function Game() {
         ...x,
         tokens: spent ? x.tokens - 1 : x.tokens,
         cards: i === recipient ? [...x.cards, current].sort(byYear) : x.cards,
+        correct: i === recipient && i === turn ? x.correct + 1 : x.correct,
+        steals: i === recipient && i !== turn ? x.steals + 1 : x.steals,
       };
     });
     setPlayers(updated);
@@ -145,7 +147,7 @@ export default function Game() {
     setStealQueue([]);
     setYearInput('');
     setPhase(recipient === turn ? 'correct' : 'wrong');
-    if (recipient >= 0 && updated[recipient].cards.length >= target) finish(updated[recipient]);
+    if (recipient >= 0 && updated[recipient].cards.length >= target) finish(recipient);
   };
 
   const advanceSteal = (attempt?: number) => {
@@ -233,7 +235,7 @@ export default function Game() {
             </div>
             <span className="hint">Your image becomes a collage background during the game. It stays on your device.</span>
           </div>
-          <button className="pink" style={{ width: '100%', fontSize: 17 }} onClick={start}>Start the game →</button>
+          <button className="pink" style={{ width: '100%', fontSize: 17 }} onClick={() => start()}>Start the game →</button>
           <p className="hint">Pass-and-play on one screen. Keep the screen visible to everyone; the answer is revealed after each guess.</p>
         </section>
         <Footer />
@@ -352,7 +354,7 @@ export default function Game() {
 
             <div className="actions">
               {phase === 'guess' && <span className="small">Place this card somewhere in your timeline by choosing its year.</span>}
-              {done && !winner && (
+              {done && winner === null && (
                 <button onClick={nextTurn}>
                   Next player →
                 </button>
@@ -384,13 +386,32 @@ export default function Game() {
       </section>
       <Footer />
 
-      {winner && (
+      {winner !== null && (
         <div className="modal-back">
+          {bgImage && <Confetti src={bgImage} />}
           <div className="modal center">
             <div className="eyebrow">Meme historian crowned</div>
-            <h1>🏆 {winner.name} wins!</h1>
-            <p>They built a timeline of {winner.cards.length} memes and proved their internet-era knowledge.</p>
-            <button onClick={() => { setStarted(false); setWinner(null); setCurrent(null); }}>Play again</button>
+            <h1>🏆 {players[winner].name} wins!</h1>
+            <p>They built a timeline of {players[winner].cards.length} memes in {round} rounds and proved their internet-era knowledge.</p>
+            <table className="standings">
+              <thead>
+                <tr><th>#</th><th>Player</th><th>Cards</th><th>Correct</th><th>Steals</th><th>✦ left</th></tr>
+              </thead>
+              <tbody>
+                {players
+                  .map((p, i) => ({ p, i }))
+                  .sort((a, b) => (a.i === winner ? -1 : b.i === winner ? 1 : b.p.cards.length - a.p.cards.length))
+                  .map(({ p, i }, rank) => (
+                    <tr key={i} className={i === winner ? 'win' : ''}>
+                      <td>{rank + 1}</td><td>{p.name}</td><td>{p.cards.length}</td><td>{p.correct}</td><td>{p.steals}</td><td>{p.tokens}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+            <div className="actions">
+              <button className="pink" onClick={() => start(true)}>Rematch (same players)</button>
+              <button className="secondary" onClick={() => { setStarted(false); setWinner(null); setCurrent(null); }}>New game</button>
+            </div>
           </div>
         </div>
       )}
@@ -438,6 +459,48 @@ function Collage({ src }: { src: string }) {
             backgroundImage: `url(${src})`,
             transform: `rotate(${((i * 37) % 21) - 10}deg) scale(${0.92 + ((i * 13) % 10) / 50})`,
           }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Confetti({ src }: { src: string }) {
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: 90 }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 120 + Math.random() * 360;
+        return {
+          dx: Math.cos(angle) * dist,
+          dy: Math.sin(angle) * dist - 80,
+          fall: 500 + Math.random() * 400,
+          rot: (Math.random() - 0.5) * 1440,
+          size: 18 + Math.random() * 22,
+          delay: Math.random() * 0.25,
+          dur: 2.6 + Math.random() * 1.8,
+        };
+      }),
+    [],
+  );
+  return (
+    <div className="confetti" aria-hidden="true">
+      {pieces.map((c, i) => (
+        <i
+          key={i}
+          style={
+            {
+              backgroundImage: `url(${src})`,
+              width: c.size,
+              height: c.size,
+              animationDelay: `${c.delay}s`,
+              animationDuration: `${c.dur}s`,
+              '--dx': `${c.dx}px`,
+              '--dy': `${c.dy}px`,
+              '--fall': `${c.fall}px`,
+              '--rot': `${c.rot}deg`,
+            } as React.CSSProperties
+          }
         />
       ))}
     </div>

@@ -1,3 +1,3 @@
-:HL["/MemeLord/_next/static/chunks/0y_1b1k1lmt11.css","style"]
+:HL["/MemeLord/_next/static/chunks/0l9857pt9yzf1.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"24Znck_speI4gB91h3ycZ","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"nMRd_MPu4HsmwhB2a2PzV","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
