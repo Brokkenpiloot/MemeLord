@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Card, DECK, MAX_YEAR, MIN_YEAR, canPlace, shuffle } from '@/lib/deck';
 
 type Player = { name: string; cards: Card[]; tokens: number };
-type Phase = 'guess' | 'correct' | 'wrong';
+type Phase = 'guess' | 'steal' | 'correct' | 'wrong';
 type Result = { ok: boolean; year: number; extra: string[] };
 
 const TARGETS = [7, 10, 12];
@@ -27,6 +27,8 @@ export default function Game() {
   const [result, setResult] = useState<Result | null>(null);
   const [resultPlayer, setResultPlayer] = useState('');
   const [stealQueue, setStealQueue] = useState<number[]>([]);
+  const [activeGuess, setActiveGuess] = useState<number | null>(null);
+  const [stealGuesses, setStealGuesses] = useState<{ idx: number; year: number }[]>([]);
   const [yearInput, setYearInput] = useState('');
   const [winner, setWinner] = useState<Player | null>(null);
   const [showRules, setShowRules] = useState(false);
@@ -91,46 +93,68 @@ export default function Game() {
   const submitGuess = () => {
     const y = Number(yearInput);
     if (phase !== 'guess' || !current || !validYear(y)) return;
-    const p = players[turn];
-    const ok = canPlace(p.cards, current, y);
-    setResultPlayer(p.name);
-    setResult({ ok, year: y, extra: [] });
-    if (ok) {
-      const updated = { ...p, cards: [...p.cards, current].sort(byYear) };
-      setPlayers(players.map((x, i) => (i === turn ? updated : x)));
-      setPhase('correct');
-      if (updated.cards.length >= target) finish(updated);
-    } else {
-      setPhase('wrong');
-      const queue = players.map((_, i) => (turn + 1 + i) % players.length).filter((i) => i !== turn && players[i].tokens > 0);
+    setActiveGuess(y);
+    setStealGuesses([]);
+    setYearInput('');
+    const queue = players.map((_, i) => (turn + 1 + i) % players.length).filter((i) => i !== turn && players[i].tokens > 0);
+    if (queue.length) {
       setStealQueue(queue);
-      setYearInput('');
+      setPhase('steal');
+    } else {
+      resolve(y, []);
     }
   };
 
-  const advanceSteal = () => {
-    setStealQueue((q) => q.slice(1));
+  // Reveal: the active player keeps the card if placed correctly, otherwise the first correct stealer wins it.
+  const resolve = (guess: number, steals: { idx: number; year: number }[]) => {
+    if (!current) return;
+    const p = players[turn];
+    const ok = canPlace(p.cards, current, guess);
+    const extra: string[] = [];
+    let recipient = ok ? turn : -1;
+    for (const s of steals) {
+      const sp = players[s.idx];
+      const good = canPlace(sp.cards, current, s.year);
+      if (ok) extra.push(`${sp.name} guessed ${s.year} and spent a steal token, but ${p.name} kept the card.`);
+      else if (good && recipient < 0) {
+        recipient = s.idx;
+        extra.push(`${sp.name} guessed ${s.year} and stole the card!`);
+      } else extra.push(`${sp.name} guessed ${s.year}; the placement was wrong. The steal token is spent.`);
+    }
+    const updated = players.map((x, i) => {
+      const spent = steals.some((s) => s.idx === i);
+      return {
+        ...x,
+        tokens: spent ? x.tokens - 1 : x.tokens,
+        cards: i === recipient ? [...x.cards, current].sort(byYear) : x.cards,
+      };
+    });
+    setPlayers(updated);
+    setResultPlayer(recipient >= 0 ? players[recipient].name : p.name);
+    setResult({ ok, year: guess, extra });
+    setStealQueue([]);
     setYearInput('');
+    setPhase(recipient === turn ? 'correct' : 'wrong');
+    if (recipient >= 0 && updated[recipient].cards.length >= target) finish(updated[recipient]);
+  };
+
+  const advanceSteal = (attempt?: number) => {
+    const idx = stealQueue[0];
+    const steals = attempt === undefined ? stealGuesses : [...stealGuesses, { idx, year: attempt }];
+    const rest = stealQueue.slice(1);
+    setYearInput('');
+    if (rest.length) {
+      setStealGuesses(steals);
+      setStealQueue(rest);
+    } else {
+      resolve(activeGuess!, steals);
+    }
   };
 
   const attemptSteal = () => {
     const y = Number(yearInput);
-    if (!current || !validYear(y) || !stealQueue.length) return;
-    const idx = stealQueue[0];
-    const p = players[idx];
-    const ok = canPlace(p.cards, current, y);
-    const updated: Player = { ...p, tokens: p.tokens - 1, cards: ok ? [...p.cards, current].sort(byYear) : p.cards };
-    setPlayers(players.map((x, i) => (i === idx ? updated : x)));
-    if (ok) {
-      setResult({ ok: true, year: y, extra: [`${p.name} stole the card!`] });
-      setResultPlayer(p.name);
-      setStealQueue([]);
-      setYearInput('');
-      if (updated.cards.length >= target) finish(updated);
-    } else {
-      setResult((r) => r && { ...r, extra: [...r.extra, `${p.name} guessed ${y}; the placement was wrong. The steal token is spent.`] });
-      advanceSteal();
-    }
+    if (!validYear(y)) return;
+    advanceSteal(y);
   };
 
   const nextTurn = () => {
@@ -140,9 +164,9 @@ export default function Game() {
     draw(deck);
   };
 
-  const stealer = phase === 'wrong' && stealQueue.length ? players[stealQueue[0]] : null;
-  const stolen = result?.extra.some((e) => e.endsWith('stole the card!'));
-  const done = phase === 'correct' || (phase === 'wrong' && !stealQueue.length);
+  const stealer = phase === 'steal' ? players[stealQueue[0]] : null;
+  const stolen = phase === 'wrong' && !!result?.extra.some((e) => e.endsWith('stole the card!'));
+  const done = phase === 'correct' || phase === 'wrong';
 
   if (!started) {
     return (
@@ -217,7 +241,7 @@ export default function Game() {
         <div className="layout">
           <section className="panel card-stage">
             <div className="eyebrow">
-              {phase === 'guess' ? 'New meme card' : phase === 'correct' || stolen ? 'Timeline updated' : 'The year is revealed'}
+              {phase === 'guess' ? 'New meme card' : phase === 'steal' ? 'Steal window' : phase === 'correct' || stolen ? 'Timeline updated' : 'The year is revealed'}
             </div>
             <div className="meme-art">
               {imageUrl ? (
@@ -238,6 +262,8 @@ export default function Game() {
             <div className="card-label">
               {phase === 'guess'
                 ? 'When did this meme first appear?'
+                : phase === 'steal'
+                ? `${active.name} has locked in a guess. Opponents can try to steal.`
                 : phase === 'correct'
                 ? `${resultPlayer} placed it correctly.`
                 : `${active.name} missed the date.`}
@@ -265,7 +291,7 @@ export default function Game() {
               <div className={`result ${result.ok ? 'good' : 'bad'}`}>
                 <h3>{result.ok ? 'Correct placement!' : 'Not quite!'}</h3>
                 <p><b>{current!.name}</b> first appeared around <b>{current!.year}</b>.</p>
-                <p>You chose {result.year}. {current!.note}</p>
+                <p>{active.name} chose {result.year}. {current!.note}</p>
                 {result.extra.map((e, i) => (
                   <p key={i}>{e.endsWith('stole the card!') ? <b>{e}</b> : e}</p>
                 ))}
@@ -275,7 +301,7 @@ export default function Game() {
             {stealer && (
               <div className="steal-box" key={stealQueue[0]}>
                 <b>{stealer.name}, want to steal this meme?</b>
-                <p className="small">Spend 1 token to try placing it in your own timeline. A correct placement wins the card.</p>
+                <p className="small">Spend 1 token to guess a year for this card in your own timeline. If {active.name} misses, the first correct steal wins it. The answer stays hidden until everyone has chosen.</p>
                 <div className="field">
                   <label>YOUR YEAR GUESS</label>
                   <input
@@ -292,7 +318,7 @@ export default function Game() {
                 </div>
                 <div className="actions">
                   <button className="gold" onClick={attemptSteal}>Lock in steal</button>
-                  <button className="secondary" onClick={advanceSteal}>Pass</button>
+                  <button className="secondary" onClick={() => advanceSteal()}>Pass</button>
                 </div>
               </div>
             )}
@@ -301,7 +327,7 @@ export default function Game() {
               {phase === 'guess' && <span className="small">Place this card somewhere in your timeline by choosing its year.</span>}
               {done && !winner && (
                 <button onClick={nextTurn}>
-                  {phase === 'correct' ? 'Next player →' : stolen ? 'Continue →' : 'Next player →'}
+                  Next player →
                 </button>
               )}
             </div>
@@ -350,8 +376,8 @@ export default function Game() {
               <li>Each player starts with one random meme card already dated in their timeline.</li>
               <li>On your turn, identify the meme and choose a year. The year is hidden until you answer.</li>
               <li>Your card must fit chronologically between the cards already in your timeline. Exact year ties are allowed.</li>
-              <li>If you miss, opponents get a chance to steal the card. A steal costs one token and they must correctly place it in their own timeline.</li>
-              <li>First player to reach the chosen card target wins. If nobody can steal a missed card, it is discarded.</li>
+              <li>After you lock in a year, opponents with tokens may each spend one to guess a year for the card in their own timeline, before the answer is revealed. If you miss, the first correct steal wins the card; if you are right, you keep it and their tokens are lost.</li>
+              <li>First player to reach the chosen card target wins. If nobody steals a missed card, it is discarded.</li>
             </ol>
             <p className="small">Dates represent approximate first emergence of a meme format, not necessarily its peak popularity. Some origins are disputed or gradual.</p>
             <button onClick={() => setShowRules(false)}>Got it</button>
