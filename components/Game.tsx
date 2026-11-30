@@ -14,6 +14,7 @@ const byYear = (a: Card, b: Card) => a.year - b.year;
 
 export default function Game() {
   const [started, setStarted] = useState(false);
+  const [bgImage, setBgImage] = useState<string | null>(null);
   const [names, setNames] = useState(['Player 1', 'Player 2']);
   const [target, setTarget] = useState(7);
   const [tokenCount, setTokenCount] = useState(2);
@@ -34,6 +35,15 @@ export default function Game() {
   const [showRules, setShowRules] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const imageCache = useRef(new Map<number, string>());
+
+  const pickImage = (file?: File) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    setBgImage((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return url;
+    });
+  };
 
   useEffect(() => {
     setImageUrl(null);
@@ -206,6 +216,23 @@ export default function Game() {
               ))}
             </div>
           </div>
+          <div className="field">
+            <label>CUSTOMISE (OPTIONAL)</label>
+            <div className="upload-row">
+              <label className="upload-btn secondary">
+                {bgImage ? 'Change image' : '🖼 Upload an image'}
+                <input type="file" accept="image/*" hidden onChange={(e) => { pickImage(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              {bgImage && (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="upload-preview" src={bgImage} alt="Your uploaded image" />
+                  <button className="secondary" onClick={() => setBgImage(null)}>Remove</button>
+                </>
+              )}
+            </div>
+            <span className="hint">Your image becomes a collage background during the game. It stays on your device.</span>
+          </div>
           <button className="pink" style={{ width: '100%', fontSize: 17 }} onClick={start}>Start the game →</button>
           <p className="hint">Pass-and-play on one screen. Keep the screen visible to everyone; the answer is revealed after each guess.</p>
         </section>
@@ -219,6 +246,7 @@ export default function Game() {
 
   return (
     <main className="wrap">
+      {bgImage && <Collage src={bgImage} />}
       <Header />
       <section>
         <div className="game-head">
@@ -398,4 +426,20 @@ function Header() {
 
 function Footer() {
   return <footer>MEMETIME · A fan-made party game concept. Not affiliated with Hitster or Imgflip.</footer>;
+}
+
+function Collage({ src }: { src: string }) {
+  return (
+    <div className="collage" aria-hidden="true">
+      {Array.from({ length: 60 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            backgroundImage: `url(${src})`,
+            transform: `rotate(${((i * 37) % 21) - 10}deg) scale(${0.92 + ((i * 13) % 10) / 50})`,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
