@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "build:pages": "NEXT_PUBLIC_BASE_PATH=/MemeLord next build && rm -rf docs && cp -r out docs && touch docs/.nojekyll"
+    "build:pages": "NEXT_PUBLIC_BASE_PATH=/MemeLord next build && rm -rf docs && cp -r out docs && touch docs/.nojekyll",
+    "fetch-images": "node scripts/fetch-images.mjs"
   },
   "dependencies": {
     "next": "^16.4.6",
