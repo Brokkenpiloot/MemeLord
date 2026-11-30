@@ -71,6 +71,9 @@ const fromKym = async (card: Card): Promise<Found | undefined> =>
 
 const IMAGE_LOOKUPS = [fromKym, fromImgflip, fromWikipedia];
 
+// Memes without a resolved KYM image are left out for now; re-running `npm run fetch-images` brings them back once fixed.
+const PLAYABLE_DECK = DECK.filter((c) => KYM_IMAGES[c.id]);
+
 const canLoad = (url: string) =>
   new Promise<boolean>((resolve) => {
     const img = new Image();
@@ -148,7 +151,7 @@ export default function Game() {
   }, [current]);
 
   const draw = (from: Card[]) => {
-    const d = from.length ? from : shuffle([...DECK]);
+    const d = from.length ? from : shuffle([...PLAYABLE_DECK]);
     const next = d[d.length - 1];
     setDeck(d.slice(0, -1));
     setCurrent(next);
@@ -160,7 +163,7 @@ export default function Game() {
 
   const start = (keepPlayers = false) => {
     const ps: Player[] = (keepPlayers ? players.map((p) => p.name) : names).map((n, i) => ({ name: n.trim() || `Player ${i + 1}`, cards: [], tokens: tokenCount, correct: 0, steals: 0 }));
-    const d = shuffle([...DECK]);
+    const d = shuffle([...PLAYABLE_DECK]);
     ps.forEach((p) => p.cards.push(d.pop()!));
     setPlayers(ps);
     setTurn(0);
