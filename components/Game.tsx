@@ -263,7 +263,7 @@ export default function Game() {
           <div className="center">
             <div className="eyebrow">Rule the internet, in order</div>
             <h1>Are you the<br />ultimate Meme Lord?</h1>
-            <p>Build a timeline of internet culture. Recognise the meme, place it in history, and steal your friends’ cards.</p>
+            <p>Date the memes, build your timeline, steal your rivals’ cards and take the crown.</p>
           </div>
           <div className="field">
             <label>PLAYER NAMES (2–6)</label>
@@ -310,7 +310,7 @@ export default function Game() {
             </div>
             <span className="hint">Your image becomes a collage background during the game. It stays on your device.</span>
           </div>
-          <button className="pink" style={{ width: '100%', fontSize: 17 }} onClick={() => start()}>Start the game →</button>
+          <button className="pink" style={{ width: '100%', fontSize: 17 }} onClick={() => start()}>Claim the throne →</button>
           <details className="dev-tools">
             <summary>Dev tools</summary>
             <label className="dev-option">
@@ -356,7 +356,7 @@ export default function Game() {
         <div className="layout">
           <section className="panel card-stage">
             <div className="eyebrow">
-              {phase === 'guess' ? 'New meme card' : phase === 'steal' ? 'Steal window' : phase === 'correct' || stolen ? 'Timeline updated' : 'The year is revealed'}
+              {phase === 'guess' ? 'New meme card' : phase === 'steal' ? 'Steal attempt' : phase === 'correct' || stolen ? 'Timeline updated' : 'The year is revealed'}
             </div>
             <h2 className="meme-title">{current!.name}</h2>
             <div className="meme-art">
@@ -403,7 +403,7 @@ export default function Game() {
 
             {result && (
               <div className={`result ${result.ok ? 'good' : 'bad'}`}>
-                <h3>{result.ok ? 'Correct placement!' : 'Not quite!'}</h3>
+                <h3>{result.ok ? 'Meme Lord move!' : 'Bruh, git gud'}</h3>
                 <p><b>{current!.name}</b> first appeared around <b>{current!.year}</b>.</p>
                 <p>{active.name} chose {result.year}. {current!.note}</p>
                 {result.extra.map((e, i) => (
@@ -414,7 +414,7 @@ export default function Game() {
 
             {stealer && (
               <div className="steal-box" key={stealQueue[0]}>
-                <b>{stealer.name}, want to steal this meme?</b>
+                <b>{stealer.name}, dare to steal this meme?</b>
                 <p className="small">Spend 1 token to guess a year for this card in your own timeline. If {active.name} misses, the first correct steal wins it. The answer stays hidden until everyone has chosen.</p>
                 <div className="field">
                   <label>YOUR YEAR GUESS</label>
@@ -478,6 +478,7 @@ export default function Game() {
             <div className="eyebrow">Meme Lord crowned</div>
             <h1>🏆 {players[winner].name} wins!</h1>
             <p>They built a timeline of {players[winner].cards.length} memes in {round} rounds and proved they rule the internet.</p>
+            <h3>Final throne room standings</h3>
             <table className="standings">
               <thead>
                 <tr><th>#</th><th>Player</th><th>Cards</th><th>Correct</th><th>Steals</th><th>✦ left</th></tr>
@@ -494,7 +495,7 @@ export default function Game() {
               </tbody>
             </table>
             <div className="actions">
-              <button className="pink" onClick={() => start(true)}>Rematch (same players)</button>
+              <button className="pink" onClick={() => start(true)}>Rematch — defend the crown</button>
               <button className="secondary" onClick={() => { setStarted(false); setWinner(null); setCurrent(null); }}>New game</button>
             </div>
           </div>
@@ -525,13 +526,18 @@ function Header() {
   return (
     <header className="top">
       <div className="brand">MEME<span>LORD</span> ✦</div>
-      <div className="tag">A chronological meme party game</div>
+      <div className="tag">Claim the meme throne.</div>
     </header>
   );
 }
 
 function Footer() {
-  return <footer>MEMELORD · A fan-made party game concept. Not affiliated with Hitster or Imgflip.</footer>;
+  return (
+    <footer>
+      Created as a hobby project by a singular meme god,{' '}
+      <a href="https://www.joostkw.nl" target="_blank" rel="noopener noreferrer">www.joostkw.nl</a>
+    </footer>
+  );
 }
 
 function Collage({ src }: { src: string }) {
