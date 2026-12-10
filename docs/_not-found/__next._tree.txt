@@ -1,4 +1,4 @@
-:HL["/MemeLord/_next/static/chunks/23u__36bvoljq.css","style"]
+:HL["/MemeLord/_next/static/chunks/3b5iucgn9-exu.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"izxwAihXElmWQypwvXuzw","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"jDCj1y4_9enHWhitEwOie","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

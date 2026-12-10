@@ -92,6 +92,7 @@ export default function Game() {
   const [names, setNames] = useState(['Player 1', 'Player 2']);
   const [baseTarget, setTarget] = useState(7);
   const [quickGame, setQuickGame] = useState(false);
+  const [neuVisuals, setNeuVisuals] = useState(false);
   const setupRef = useRef<HTMLElement>(null);
   // Everyone starts with one card, so a 1-card game is won by placing one more.
   const target = quickGame ? 2 : baseTarget;
@@ -143,7 +144,13 @@ export default function Game() {
     const box = setupRef.current?.querySelector<HTMLInputElement>('input[data-quick]');
     if (box) box.checked = false;
     setQuickGame(false);
+    setNeuVisuals(false);
   }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle('neu', neuVisuals);
+    return () => document.body.classList.remove('neu');
+  }, [neuVisuals]);
 
   useEffect(() => {
     setImage(null);
@@ -360,6 +367,13 @@ export default function Game() {
               <span>
                 1 card game
                 <small>Win by placing a single card (target overrides the win condition above). Other settings stay as selected.</small>
+              </span>
+            </label>
+            <label className="dev-option">
+              <input type="checkbox" autoComplete="off" checked={neuVisuals} onChange={(e) => setNeuVisuals(e.target.checked)} />
+              <span>
+                Alternative visuals
+                <small>Neo-brutalist look. Visual only; gameplay is unchanged.</small>
               </span>
             </label>
           </details>
