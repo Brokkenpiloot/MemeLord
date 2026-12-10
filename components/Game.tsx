@@ -123,6 +123,21 @@ export default function Game() {
     });
   };
 
+  // Always open each screen, turn and popup at the top; stop the page scrolling behind an open popup.
+  useEffect(() => {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  }, []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [started, current, winner]);
+  useEffect(() => {
+    if (!showRules && winner === null) return;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [showRules, winner]);
+
   // Dev tools always start unticked, even if the browser restores old form state after a refresh.
   useEffect(() => {
     const box = setupRef.current?.querySelector<HTMLInputElement>('input[data-quick]');

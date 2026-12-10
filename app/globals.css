@@ -31,3 +31,5 @@ button,input{min-height:48px}input{font-size:16px}button{-webkit-tap-highlight-c
 @media(prefers-reduced-motion:reduce){.confetti{display:none}}
 
 .dev-tools{margin-top:18px;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;text-align:left}.dev-tools summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--muted)}.dev-option{display:flex;align-items:flex-start;gap:10px;margin-top:10px;cursor:pointer}.dev-option input{width:20px;min-height:0;height:20px;margin-top:2px;flex:none}.dev-option span{display:flex;flex-direction:column;font-weight:700}.dev-option small{color:var(--muted);font-weight:400;font-size:12px}
+
+.modal-back{display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}.modal-back>.modal{margin:auto;flex:none}
